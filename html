@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VotePeople - Basic</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+  </style>
+</head>
+<body class="min-h-screen p-4 flex items-center justify-center">
+  <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md max-h-[90vh] overflow-y-auto">
+    
+    <!-- Add Person -->
+    <div class="mb-8">
+      <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">VotePeople</h1>
+      <input id="name" placeholder="Name" class="w-full p-4 border rounded-xl mb-4 text-lg">
+      <input id="photo" type="file" accept="image/*" class="w-full p-4 border-2 border-dashed rounded-xl mb-4">
+      <button onclick="addPerson()" class="w-full bg-purple-500 text-white py-4 rounded-xl font-bold text-lg hover:bg-purple-600">
+        Add Person
+      </button>
+    </div>
+
+    <!-- Voting List -->
+    <div id="list" class="space-y-4"></div>
+    
+    <!-- Leaderboard -->
+    <div class="mt-8 pt-8 border-t">
+      <h2 class="text-xl font-bold mb-4">🏆 Top Rated</h2>
+      <div id="top3" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <script>
+    let people = JSON.parse(localStorage.getItem('people')) || [];
+
+    function saveData() {
+      localStorage.setItem('people', JSON.stringify(people));
+      updateList();
+      updateTop3();
+    }
+
+    function addPerson() {
+      const name = document.getElementById('name').value.trim();
+      const photoFile = document.getElementById('photo').files[0];
+      
+      if (!name) return alert('Enter a name!');
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        people.push({
+          id: Date.now(),
+          name: name,
+          photo: e.target.result,
+          score: 0,
+          votes: 0
+        });
+        saveData();
+        document.getElementById('name').value = '';
+        document.getElementById('photo').value = '';
+      };
+      if (photoFile) reader.readAsDataURL(photoFile);
+      else {
+        // Default avatar
+        people.push({
+          id: Date.now(),
+          name: name,
+          photo: 'https://via.placeholder.com/80/764ba2/ffffff?text=👤',
+          score: 0,
+          votes: 0
+        });
+        saveData();
+      }
+    }
+
+    function updateList() {
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      
+      people.forEach(person => {
+        const div = document.createElement('div');
+        div.className = 'bg-gray-50 p-6 rounded-2xl flex items-center space-x-4';
+        div.innerHTML = `
+          <img src="${person.photo}" class="w-20 h-20 rounded-full object-cover">
+          <div class="flex-1">
+            <h3 class="font-bold text-lg">${person.name}</h3>
+            <div class="flex items-center mt-1">
+              <span class="text-2xl font-bold">${getAverage(person)}</span>
+              <span class="ml-2 text-sm text-gray-500">(${person.votes} votes)</span>
+            </div>
+          </div>
+          <div class="flex space-x-1">
+            ${[1,2,3,4,5,6,7,8,9,10].map(n => 
+              `<button onclick="vote(${person.id}, ${n})" 
+                      class="w-10 h-10 rounded-full font-bold text-sm 
+                      ${n <= getAverage(person) ? 'bg-purple-500 text-white' : 'bg-gray-200 hover:bg-purple-200'}
+                      transition-all">
+                ${n}
+              </button>`
+            ).join('')}
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function vote(id, score) {
+      const person = people.find(p => p.id === id);
+      person.score += score;
+      person.votes++;
+      saveData();
+    }
+
+    function getAverage(person) {
+      return person.votes ? Math.round(person.score / person.votes) : 0;
+    }
+
+    function updateTop3() {
+      const sorted = [...people].sort((a,b) => getAverage(b) - getAverage(a)).slice(0,3);
+      const top3 = document.getElementById('top3');
+      top3.innerHTML = '';
+      
+      sorted.forEach((person, i) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center space-x-3 p-3 bg-purple-50 rounded-xl';
+        div.innerHTML = `
+          <span class="text-2xl font-bold text-purple-500">${i+1}.</span>
+          <img src="${person.photo}" class="w-12 h-12 rounded-full">
+          <div>
+            <div class="font-bold">${person.name}</div>
+            <div class="text-sm text-gray-500">${getAverage(person)}/10 (${person.votes} votes)</div>
+          </div>
+        `;
+        top3.appendChild(div);
+      });
+    }
+
+    // Load on start
+    updateList();
+    updateTop3();
+
+    // Enter key to add
+    document.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') addPerson();
+    });
+  </script>
+</body>
+</html>
